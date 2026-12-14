@@ -20,9 +20,9 @@ android {
             isMinifyEnabled = false
         }
         configureEach {
-    resValue("string","app_name","PanVK FristOneRR V3.7")
+    resValue("string","app_name","PanVk FristOneRR 4.0.1")
     applicationIdSuffix = ".PanVkFristOneRR"
-    manifestPlaceholders["driver"] = "PanVK FristOneRR V3.7"
+    manifestPlaceholders["driver"] = "PanVk FristOneRR 4.0.1"
     manifestPlaceholders["driverLib"] = "libvulkan_panfrost.so"
     manifestPlaceholders["driverGpu"] = "mali"
 }
