@@ -55,18 +55,18 @@ jobs:
             echo "Secrets keystore tidak ada, membuat keystore sementara (kunci berubah di setiap build)"
             KS="$RUNNER_TEMP/temp.jks"; KS_PASS="android"; ALIAS="temp"; K_PASS="android"
             keytool -genkeypair -v -keystore "$KS" -storepass "$KS_PASS" -keypass "$K_PASS" \
-              -alias "$ALIAS" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=PanVK JimVulkan"
+              -alias "$ALIAS" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=PanVK faux"
           fi
 
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
           mkdir -p out
           "$APKSIGNER" sign --ks "$KS" --ks-pass "pass:$KS_PASS" --ks-key-alias "$ALIAS" \
-            --key-pass "pass:$K_PASS" --out out/PanVK-JimVulkan.apk "$UNSIGNED"
-          "$APKSIGNER" verify --print-certs out/PanVK-JimVulkan.apk
+            --key-pass "pass:$K_PASS" --out out/PanVK-faux.apk "$UNSIGNED"
+          "$APKSIGNER" verify --print-certs out/PanVK-faux.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: PanVK-JimVulkan
-          path: out/PanVK-JimVulkan.apk
+          name: PanVK-faux
+          path: out/PanVK-faux.apk
           if-no-files-found: error
