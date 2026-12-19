@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.mio.panvkjimvulkanr11.renderer"
+    namespace = "com.mio.zenithblusoss.renderer"
     compileSdk = 34
 
     defaultConfig {
@@ -22,14 +22,14 @@ android {
         configureEach {
             //应用名
             //app name
-            resValue("string","app_name","PanVk JimVulkan R11")
+            resValue("string","app_name","PanVk zenithblus-oss")
             //包名后缀
             //package name Suffix
-            applicationIdSuffix = ".panvkjimvulkan"
+            applicationIdSuffix = ".zenithblusoss"
 
             //驱动在启动器内显示的名称
             //The name displayed by the driver in the launcher
-            manifestPlaceholders["driver"] = "PanVk JimVulkan R11"
+            manifestPlaceholders["driver"] = "PanVk zenithblus-oss"
             //驱动库文件名（须存在于 src/main/jniLibs/<abi>/ 下）
             //Driver library file name (must exist under src/main/jniLibs/<abi>/)
             manifestPlaceholders["driverLib"] = "libvulkan_panfrost.so"
