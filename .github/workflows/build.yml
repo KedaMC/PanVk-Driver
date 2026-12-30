@@ -48,18 +48,18 @@ jobs:
             echo "Secrets keystore tidak ada, membuat keystore sementara (kunci berubah di setiap build)"
             KS="$RUNNER_TEMP/temp.jks"; KS_PASS="android"; ALIAS="temp"; K_PASS="android"
             keytool -genkeypair -v -keystore "$KS" -storepass "$KS_PASS" -keypass "$K_PASS" \
-              -alias "$ALIAS" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=purpleVK"
+              -alias "$ALIAS" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Mesa 27.0.0-devel"
           fi
 
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
           mkdir -p out
           "$APKSIGNER" sign --ks "$KS" --ks-pass "pass:$KS_PASS" --ks-key-alias "$ALIAS" \
-            --key-pass "pass:$K_PASS" --out out/purpleVK-a6xx.apk "$UNSIGNED"
-          "$APKSIGNER" verify --print-certs out/purpleVK-a6xx.apk
+            --key-pass "pass:$K_PASS" --out out/Mesa-27.0.0-devel.apk "$UNSIGNED"
+          "$APKSIGNER" verify --print-certs out/Mesa-27.0.0-devel.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: purpleVK-a6xx
-          path: out/purpleVK-a6xx.apk
+          name: Mesa-27.0.0-devel
+          path: out/Mesa-27.0.0-devel.apk
           if-no-files-found: error

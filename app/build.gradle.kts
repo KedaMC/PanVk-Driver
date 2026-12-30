@@ -8,7 +8,7 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.mio.plugin.purplevk"
+        applicationId = "com.mio.plugin.mesa"
         minSdk = 26
         targetSdk = 34
         versionCode = 1
@@ -22,10 +22,10 @@ android {
         configureEach {
             //应用名
             //app name
-            resValue("string","app_name","purpleVk T31")
+            resValue("string","app_name","Mesa 27.0.0-devel")
             //驱动在启动器内显示的名称
             //The name displayed by the driver in the launcher
-            manifestPlaceholders["driver"] = "purpleVk T31"
+            manifestPlaceholders["driver"] = "Mesa 27.0.0-devel"
             //驱动库文件名（须存在于 src/main/jniLibs/<abi>/ 下）
             //Driver library file name (must exist under src/main/jniLibs/<abi>/)
             manifestPlaceholders["driverLib"] = "libvulkan_freedreno.so"
