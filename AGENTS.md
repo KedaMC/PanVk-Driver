@@ -1,55 +1,45 @@
-# AGENTS.md — Konteks PanVK / JimVulkan untuk Minecraft Java
+# AGENTS.md — Konteks PanVK / JimVulkan / Loop MC 26.4.1 (update 31 Des 2026)
 
-## Repo & hubungan antar komponen
-- **Repo ini (`KedaMC/mali-panvk`)** adalah fork dari **`JimVulkan/mali-panvk`**: port **Mesa 27.0.0-devel PanVK** untuk GPU Arm Mali di Android stock (kbase, `/dev/mali0`, tanpa root/kernel kustom). Ini adalah **sumber kode driver**, bukan APK wrapper.
-- Hasil build `.so` (**`libvulkan_panfrost.so`**) dibungkus menjadi plugin driver di **`KedaMC/PanVk-Driver`, branch `driver/JimVulkan`** (template `FCLDriverPlugin`: `fclPlugin=true`, `driverGpu=mali`, `driverLib=libvulkan_panfrost.so`, `app/src/main/jniLibs/arm64-v8a/`; rilis terakhir `PanVk JimVulkan R11`).
-- **RayLauncher** memilih plugin driver tersebut agar `.so` PanVk di-load saat menjalankan **Minecraft Java Edition di Android**. Eksekusi `.so` di RayLauncher sudah berjalan baik — **jangan ubah/fokus ke sisi RayLauncher**.
+## Perangkat, akun & akses
+- **HP:** Redmi 12 (`23053RN02A`), **MediaTek Helio G88 (`MT6769V/CZ`)**, **Mali-G52 MC2 (Bifrost, kbase)**, 8 GB RAM, Android 15 / HyperOS 2.0, `arm64-v8a`.
+- **GitHub:** `gh` OAuth login sebagai **KedaMC** (`~/.config/gh/hosts.yml`, token auto-refresh ~6 bulan). Tidak perlu PAT di chat.
+- **Shizuku:** `rish -c "..."` → `uid=2000(shell)`. Sering timeout karena HyperOS memfreeze Shizuku setelah beberapa menit/terkunci; **buka app Shizuku tepat sebelum menjalankan `rish`**. `dmesg` diblokir untuk shell (`klogctl: Permission denied`).
+- **Launcher:** RayLauncher `com.ray.launcher.lite` 2.9.3 Ray Hotfix (fork ZalithLauncher2). Log game: `/storage/emulated/0/Android/data/com.ray.launcher.lite/files/.minecraft/versions/<versi>/logs/latest.log`; log launcher: `.../files/logs/log_<ts>_main.log`; logcat: `rish -c "logcat -d -v time > /storage/emulated/0/oc_logcat.txt"` lalu baca dari sandbox & bersihkan.
 
-## Perangkat & baseline terverifikasi
-- Perangkat: **Redmi 12 (`23053RN02A`)**, **MediaTek Helio G88 (`MT6769V/CZ`)**, **Mali-G52 MC2** (Bifrost, kbase), **8 GB RAM**, Android 15 / HyperOS 2.0, `arm64-v8a`.
-- Driver ini dipilih karena kompatibilitasnya paling baik untuk chipset ini, terutama dengan **mod Vulkan**.
-- **Tidak dipakai di Winlator** atau emulator/container sejenisnya.
-- Deteksi Vulkan di **F3 Minecraft = 1.4.370** (sesuai README: Vulkan 1.4 pada Bifrost/G52).
-- Teruji tanpa glitch:
-  - **MC 1.21.11 Fabric + VulkanMod**
-  - **MC 26.1.2 Fabric + VulkanMod**
+## Arsitektur driver & baseline yang jalan
+- **`KedaMC/mali-panvk`** = fork dari **`JimVulkan/mali-panvk`** (sumber kode Mesa 27.0.0-devel PanVK, kbase, Vulkan 1.4.370). `JimVulkan` itu **owner**, bukan nama repo.
+- Rilis **R11 = `mali-panvk-27.0.0-devel-r11.zip`** (commit `f434375`, 16 Des), dibangun dari `main` fork. `.so` (`libvulkan_panfrost.so`) dibungkus plugin di **`KedaMC/PanVk-Driver@driver/JimVulkan`** (template FCLDriverPlugin: `fclPlugin=true`, `driverGpu=mali`, `driverLib=libvulkan_panfrost.so`, rilis `PanVk JimVulkan R11`).
+- Di RayLauncher, driver dimuat via plugin `com.mio.plugin.renderer.panvkjimvulkan` (`DRIVER_PATH`, `DRIVER_GPU=mali`, linker hook). **Jangan ubah/fokus ke RayLauncher** — pemanggilan `.so` sudah benar.
+- **Jalan tanpa glitch:** MC 1.21.11 Fabric + VulkanMod, MC 26.1.2 Fabric + VulkanMod; F3 Vulkan = 1.4.370. Driver sistem (Arm) missing `VK_KHR_push_descriptor`, `VK_EXT_vertex_attribute_divisor`, `multiDrawIndirect`, `fillModeNonSolid` → itulah alasan PanVk wajib.
+- **Renderer di bawah MC 26.2:** Kopper Zink (`LXK-98/zalith-voxy`, `kopper-zink26-plugin.apk`) → GL via zink → PanVk. **MC 26.2+ API Vulkan:** renderer plugin diabaikan, dipakai backend Vulkan native MC (mesin **RenderPearl**, backend Vulkan & OpenGL seragam).
 
-## Tujuan
-- PanVK (JimVulkan) dapat menjalankan **MC 26.4.1 Fabric** dengan **Graphics API Vulkan** tanpa glitch maupun error.
-- **Buang semua hal yang tidak berkaitan dengan MC** (DHVK, DXVK/zink/D3D, Winlator, target GPU lain, dll.). Fokus murni pada **chipset ini + optimasi Minecraft**.
+## Problem utama (belum terselesaikan)
+- **MC 26.4.1 Fabric vanilla (tanpa mod)** dengan Graphics API Vulkan (dan OpenGL juga), serta **MC 26+ lain**, dan **MC 26.1.2 + Sodium 0.9.4**: masuk world → loading **100% → loop/flicker/tersendat tanpa henti**, audio world jalan, **tidak ada error di log MC**.
+- R10 = loop sama dengan R11 → bukan regresi R11. VulkanMod ≤26.1.2 & 26.1.2 vanilla tidak loop.
+- `options.txt` 26.4.1: `preferredGraphicsBackend:"vulkan"`, `enableVsync:false`, `maxFps:260`, `renderDistance:2`, `simulationDistance:5`.
 
-## Arsitektur renderer di RayLauncher (klarifikasi penting)
-- **MC 26.2+ dengan Graphics API Vulkan**: renderer plugin DIABAIKAN — dipakai backend Vulkan native MC.
-- **Di bawah MC 26.2 (1.21.11, 26.1.2) dengan GL**: dipakai **Kopper Zink** (plugin `kopper-zink26-plugin.apk` dari `LXK-98/zalith-voxy` v0.1.0) → GL via zink → PanVk.
-- "OpenGL" dalam laporan bug = **Graphics API OpenGL** di MC (bukan nama renderer).
+## Bukti log live (31 Des 2026, repro vanilla 26.4.1 Vulkan, 12:33–12:35 WIB)
+- `Using graphics backend Vulkan, using drivers: 1.4.370 panvk Mesa 27.0.0-devel (git-f43437501d)`, device `PanVK-G52 MC2 (ARM)`, `Enabling optional FeatureSet [Calibrated Timestamps]`, `VK_EXT_calibrated_timestamps` aktif.
+- 12:35:28 `Preparing spawn area: 100%` (10,5 s) → 12:35:31 `Keda logged in` → 12:35:32 `Keda joined the game` → 12:35:33 view distance 10→2 → render thread resize Dynamic Transforms UBO & Chunk Sections Command Buffer/Instanced → **world benar-benar masuk & render ~15–27 fps terus** (`BufferQueueProducer VMActivity`), audio aktif.
+- **Tidak ada** error Vulkan / MESA / panvk / gralloc, tidak ada GPU hang/crash. Satu-satunya warning render: `Requested post effect does not exist: minecraft:end_of_frame`.
+- Kesimpulan: **game sudah di dalam world; yang macet adalah state-machine `LoadingOverlay` sehingga tidak pernah dismiss** (flicker 100% di atas world yang jalan).
 
-## Problem yang diketahui (diperbarui 31 Des 2026)
-- Gejala: masuk world, loading **100% lalu loop/tersendat + flicker tanpa henti**; **audio world jalan**; **log MC tanpa error**.
-- Terjadi pada (semuanya lewat **indirect draw (MDI) di panvk JM/Bifrost**):
-  - **MC 26.2+ vanilla, Graphics API Vulkan** (backend native MC; mensyaratkan `multiDrawIndirect` dst sejak 26.2)
-  - **MC 26.2+ vanilla, Graphics API OpenGL** (via Kopper Zink → GL4.3 MDI → PanVk)
-  - **MC 26.1.2 + Sodium 0.9.4** (Sodium 0.9 punya renderer Vulkan sendiri: `gpu.device.batch.VKIndirectDrawBatch/VKMultiDrawBatch`)
-- TIDAK terjadi pada: 26.1.2 vanilla (direct draw via zink), VulkanMod ≤26.1.2 (renderer sendiri, tanpa MDI).
-- **R10 = loop yang sama seperti R11** → bukan regresi R11; jalur indirect JM sudah bermasalah sejak lama.
-- Driver sistem (Arm) missing: `VK_KHR_push_descriptor`, `VK_EXT_vertex_attribute_divisor`, `multiDrawIndirect`, `fillModeNonSolid` → itulah alasan PanVk wajib (panvk meng-expose semuanya, deteksi lolos, tapi runtime loop).
+## ⛔ Jalur yang SUDAH DIBUKTIKAN NEGATIF (JANGAN DIULANG)
+1. **MDI / tiler heap / acquire fence / frame pacer / timestamp query di panvk** — dibebaskan. Bytecode `LoadingOverlay` menunjukkan dismissal murni Java wall-clock `Util.getMillis()`, bukan GPU.
+2. **Resource pack `end_of_frame.json`** (identity blit, `pack_format 104`, di `Download/end_of_frame_fix.zip`): **tetap loop** → warning `end_of_frame` = red herring.
+3. **Patch panvk non-calibrated-timestamps** (`.KHR_calibrated_timestamps=false`, `.EXT_calibrated_timestamps=false` di `panvk_vX_physical_device.c` baris 53 & 154): **tetap loop**, sendiri maupun digabung resource pack → **panvk resmi dibebaskan 100%**. Branch `test/no-calibrated-timestamps` jangan di-merge ke `main`.
+4. **Fabric mod `LoopFix`** (mixin `LoadingOverlay.fadeOutAnim()` return 1.0f + `update()` force `setOverlay(null)` saat `fadeOutStart > -1 && currentProgress >= 1.0f`): **load bersih tanpa crash, tapi loop tetap terjadi** → artinya bukan animasi fade yang macet; kemungkinan **`tick()` tidak pernah menetapkan `fadeOutStart`** (gate `reload` / `isReadyToFadeOut()` gagal) **atau overlay di-recreate berulang**.
 
-## Hasil investigasi log live (31 Des 2026, repro vanilla 26.4.1 Vulkan)
-- **panvk BUKAN penyebab utama loop.** Bukti dari `logs/latest.log` + logcat + jar MC 26.4.1:
-  - `Using graphics backend Vulkan, using drivers: 1.4.370 panvk Mesa 27.0.0-devel (git-f43437501d)`, device `PanVK-G52 MC2 (ARM)`, `Enabling optional FeatureSet [Calibrated Timestamps]`, `VK_EXT_calibrated_timestamps` aktif.
-  - Spawn 100% (10,5 s) → `Keda logged in` → `Keda joined the game` → `Changing view distance to 2, from 10` → render thread resize UBO & Chunk Sections Command Buffer/Instanced → **game benar-benar masuk world & render ~15–27 fps terus** (`BufferQueueProducer VMActivity`), audio hidup, **tanpa error Vulkan / MESA / panvk / gralloc**.
-  - Satu-satunya anomali render: `[Render thread/WARN]: Requested post effect does not exist: minecraft:end_of_frame` tepat saat masuk world. Aset `end_of_frame.json` **tidak ada** di jar vanilla (hanya blur/creeper/entity_outline/invert/spider); `GameRenderer` punya `END_OF_FRAME_POST_EFFECT` + `requestedPostEffects/appliedPostEffects/failedPostEffects`.
-  - `LoadingOverlay` memakai `isReadyToFadeOut` → `fadeOutStart` → `FADE_OUT_TIME` + `deltaTracker.getRealtimeDeltaTicks()` + `Util.getMillis()` → fade-out tidak pernah selesai → overlay 100% berkedip selamanya sementara world jalan di belakang.
-  - MC 26.x memakai mesin render baru **RenderPearl** (backend Vulkan + OpenGL seragam) → menjelaskan Vulkan & OpenGL loop identik. R10 = R11, Sodium 0.9.4 di 26.1.2 juga loop → bukan regresi driver / bukan bug MDI (render distance 2 pun tetap loop, chunk render baik).
-- Catatan: `dmesg` diblokir untuk shell (`klogctl: Permission denied`), tapi tidak dibutuhkan karena tidak ada fault GPU.
+## 🎯 Arah investigasi berikutnya (belum dikerjakan)
+- Bongkar/uji **`LoadingOverlay.tick()`** (bytecode: cek `fadeOutStart == -1` → `reload` done → `isReadyToFadeOut()` → `onFinish` + `fadeOutStart = Util.getMillis()`). Peluang terbesar: `ReloadInstance` / future reload tidak pernah `isDone()`, atau `fadeIn`/`fadeInStart` tidak memenuhi `isReadyToFadeOut()`.
+- Mod diagnostik / mixin baru: inject `LoadingOverlay.tick()` RETURN untuk memaksa `fadeOutStart` + `onFinish` saat `currentProgress >= 1.0f && minecraft.level != null`, atau hook `Gui.setOverlay` untuk mencatat apakah `LoadingOverlay` dipasang ulang tiap frame.
+- Cek upstream ZalithLauncher2 / RayLauncher issues untuk 26.4 loading screen stuck + SDL android video driver (`Couldn't leave fullscreen: That operation is not supported` di log).
+- Jar MC 26.4.1 **tidak di-obfuscate** (Mojang names) → bisa dibaca langsung dari `/storage/emulated/0/Android/data/com.ray.launcher.lite/files/.minecraft/versions/26.4.1 Fabric 0.20.1/26.4.1 Fabric 0.20.1.jar`. Parser bytecode sederhana pernah dipakai: `classdump.py` di `$PREFIX/tmp/opencode/` (bisa ditulis ulang bila TMPDIR bersih).
 
-## Uji pembeda
-1. **Resource pack `end_of_frame.json` (SUDAH DIUJI — NEGATIF, 31 Des 2026):** resource pack identity blit (`pack_format 104`, `assets/minecraft/post_effect/end_of_frame.json`) **tidak** menghilangkan loop → warning `Requested post effect does not exist` adalah red herring, bukan gate dismiss overlay.
-2. **Patch `test/no-calibrated-timestamps` (SUDAH DIUJI — NEGATIF, 31 Des 2026):** `.KHR_calibrated_timestamps`/`.EXT_calibrated_timestamps = false` (build via `.github/workflows/build-panvk.yml`, artifact `panvk-no-calibrated-timestamps`) **tetap loop**, baik sendiri maupun digabung dengan resource pack → **panvk resmi dibebaskan 100%**. Branch uji JANGAN di-merge ke `main` (simpan sebagai bukti).
-3. **Arah perbaikan yang benar**: di sisi **MC 26.x / mod / launcher**, bukan driver. Bytecode `net.minecraft.client.gui.screens.LoadingOverlay` menunjukkan dismiss = `tick()` (cek `fadeOutStart == -1`, `reload` done, `isReadyToFadeOut()` berbasis `Util.getMillis()` wall-clock) → `update()` (`fadeOutAnim()` = `clamp((Util.getMillis()-fadeOutStart)/1000.0f,0,1)` → `minecraft.gui.setOverlay(null)`). Tidak ada jalur GPU/timestamp. Perbaikan praktis: Fabric mod kecil dengan mixin ke `LoadingOverlay` untuk memaksa `setOverlay(null)` saat progress 100%, atau lapor upstream ke RayLauncher/Zalith + Mojang.
-
-## Aturan kerja untuk agen
-1. Fokus hanya pada: repo ini, `PanVk-Driver@driver/JimVulkan` (sebagai jalur build `.so`), chipset ini, dan MC 26.4.1 Fabric + Vulkan.
-2. **Jangan** mengusulkan solusi Winlator, DHVK, emulator lain, atau perbaikan desktop/generic Vulkan yang tidak relevan dengan MC di Android.
-3. **Jangan menyentuh RayLauncher** — pemanggilan `.so` di sana sudah benar.
-4. Bandingkan dengan baseline yang sudah jalan (1.21.11 / 26.1.2 + VulkanMod, F3 = 1.4.370) saat mencari regresi.
-5. Konfirmasi dulu sebelum commit/push; **jangan force-push**; pertahankan perubahan tetap kecil dan dapat diuji.
+## State repo & workflow CI
+- **`KedaMC/mali-panvk`**:
+  - `main` = bersih + `AGENTS.md` tersinkron.
+  - `test/no-calibrated-timestamps` = patch timestamp + `.github/workflows/build-panvk.yml` (worked: LLVM major otomatis dari `apt-cache search '^libllvmspirvlib-[0-9]+-dev$'` + versioned `clang/llvm/libclc/libllvmspirvlib` + `ln -sf llvm-config`, **tanpa** `android-actions/setup-android` karena paket `tools` deprecated — pakai NDK preinstall runner, **`meson>=1.4.0` via pip** karena apt Ubuntu 24.04 kasih 1.3.2). Artifact `panvk-no-calibrated-timestamps`.
+  - `LoopFix` = mod `LoopFix` (`LoopFix.jar`, artifact `LoopFix`), compile via `bash LoopFix/build.sh` (JDK 25, `javac` terhadap stub compile-only di `LoopFix/stubs/` yang **tidak** ikut ke jar). **Catatan penting untuk Mixin:** `@Mixin` stub harus `@Retention(CLASS)` (bukan RUNTIME); `minVersion` di `loopfix.mixins.json` = `"0.8.7"`; class entrypoint `com.keda.loopfix.LoopFix` tidak boleh satu package dengan mixin → mixin di `com.keda.loopfix.mixin`. Workflow: `.github/workflows/build-loopfix.yml`.
+- **`KedaMC/PanVk-Driver@driver/JimVulkan`**: `AGENTS.md` tersinkron.
+- Aturan kerja: konfirmasi dulu sebelum commit/push ke `main`; jangan force-push; balas Bahasa Indonesia, ringkas.
