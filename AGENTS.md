@@ -42,9 +42,9 @@
   - MC 26.x memakai mesin render baru **RenderPearl** (backend Vulkan + OpenGL seragam) → menjelaskan Vulkan & OpenGL loop identik. R10 = R11, Sodium 0.9.4 di 26.1.2 juga loop → bukan regresi driver / bukan bug MDI (render distance 2 pun tetap loop, chunk render baik).
 - Catatan: `dmesg` diblokir untuk shell (`klogctl: Permission denied`), tapi tidak dibutuhkan karena tidak ada fault GPU.
 
-## Uji pembeda yang belum dijalankan
-1. **Resource pack** berisi `assets/minecraft/post_effect/end_of_frame.json` (identity blit memakai `minecraft:post/blit` + `minecraft:core/screentriangle`) → kalau overlay dismiss berarti post effect `end_of_frame` yang jadi gate.
-2. **Patch test 1 baris di fork**: matikan `.KHR_calibrated_timestamps` / `.EXT_calibrated_timestamps` di `panvk_vX_physical_device.c` (baris 53 & 154) → kalau loop hilang, masalahnya di jalur timestamp (`cntvct_el0 * timestamp_cycles_to_ns_factor`), fixable di driver; kalau tetap loop, driver resmi dibebaskan.
+## Uji pembeda
+1. **Resource pack `end_of_frame.json` (SUDAH DIUJI — NEGATIF, 31 Des 2026):** resource pack identity blit (`pack_format 104`, `assets/minecraft/post_effect/end_of_frame.json`) **tidak** menghilangkan loop → warning `Requested post effect does not exist` adalah red herring, bukan gate dismiss overlay.
+2. **Patch test di fork branch `test/no-calibrated-timestamps` (menunggu build Actions)**: matikan `.KHR_calibrated_timestamps` / `.EXT_calibrated_timestamps` di `panvk_vX_physical_device.c` (baris 53 & 154), build via `.github/workflows/build-panvk.yml` → artifact `panvk-no-calibrated-timestamps`. Kalau loop hilang → masalah di jalur timestamp (`cntvct_el0 * timestamp_cycles_to_ns_factor`), fixable di driver; kalau tetap loop → driver resmi dibebaskan, masalah murni MC 26.x RenderPearl + Android/SDL launcher.
 
 ## Aturan kerja untuk agen
 1. Fokus hanya pada: repo ini, `PanVk-Driver@driver/JimVulkan` (sebagai jalur build `.so`), chipset ini, dan MC 26.4.1 Fabric + Vulkan.
